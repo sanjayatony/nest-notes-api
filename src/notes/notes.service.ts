@@ -1,55 +1,49 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateNoteDto } from './dto/create-note.dto';
 import { UpdateNoteDto } from './dto/update-note.dto';
-
-type Note = {
-  id: number;
-  title: string;
-  content: string;
-}
+import { PrismaService } from '../prisma/prisma.service';
 
 
 @Injectable()
 export class NotesService {
+  constructor(private readonly prisma: PrismaService) { }
 
-  private notes: Note[] = [];
 
-  create(createNoteDto: CreateNoteDto) {
-    const note = {
-      id: Date.now(),
-      ...createNoteDto,
-    };
-
-    this.notes.push(note);
-    return note;
-
+  async create(createNoteDto: CreateNoteDto) {
+    return this.prisma.note.create({
+      data: createNoteDto
+    })
   }
 
-  findAll() {
-    return this.notes;
+  async findAll() {
+    return this.prisma.note.findMany();
   }
 
-  findOne(id: number) {
-    return this.notes.find((note) => note.id === id);
-  }
-
-  update(id: number, updateNoteDto: UpdateNoteDto) {
-    const note = this.findOne(id);
-
-    if (!note) {
-      return { message: 'Note not found' }
-    }
-
-    Object.assign(note, updateNoteDto);
+  async findOne(id: number) {
+    const note = await this.prisma.note.findUnique({ where: { id } });
+    if (!note) throw new NotFoundException(`Note #${id} not found`);
 
     return note;
   }
 
-  remove(id: number) {
-    this.notes = this.notes.filter((note) => note.id !== id);
-
-    return {
-      message: 'Note deleted'
+  async update(id: number, updateNoteDto: UpdateNoteDto) {
+    try {
+      return await this.prisma.note.update({
+        where: { id },
+        data: updateNoteDto,
+      })
+    } catch {
+      throw new NotFoundException(`Note #${id} not found`);
     }
+  }
+
+  async remove(id: number) {
+    try {
+      await this.prisma.note.delete({ where: { id } });
+      return { message: 'Note deleted' };
+    } catch {
+      throw new NotFoundException(`Note #${id} not found`);
+    }
+
   }
 }
